@@ -100,26 +100,18 @@ docker compose up -d --build
 
 Данные хранятся в `./data` (том контейнера `/app/data`).
 
-## Публикация на GitHub
+## Репозиторий
 
-Репозиторий уже инициализирован локально и содержит первый коммит.
+Код: [github.com/SergeyChechulin/release_calendar](https://github.com/SergeyChechulin/release_calendar) (private).
 
-1. Создайте **пустой** репозиторий на GitHub: `https://github.com/new` →
-   owner `SergeyChechulin`, имя `release-calendar`, **Private**, без README,
-   `.gitignore` и лицензии.
-2. Подключите remote и отправьте код (SSH-ключ на машине уже настроен):
+```bash
+git clone git@github.com:SergeyChechulin/release_calendar.git
+cd release_calendar
+```
 
-   ```bash
-   git remote add origin git@github.com:SergeyChechulin/release-calendar.git
-   git push -u origin main
-   ```
-
-3. CI-пайплайн `.github/workflows/ci.yml` автоматически запустит сборку и
-   сквозные проверки API при каждом push в `main`.
-
-В репозиторий не попадают: `data/` (база SQLite), `node_modules/`, `web/dist/`,
-`.env` и `.DS_Store`. GitHub Projects (доски задач) — отдельный инструмент,
-код хранится именно в репозитории.
+CI-пайплайн [.github/workflows/ci.yml](.github/workflows/ci.yml) собирает фронтенд и прогоняет
+сквозные проверки API при каждом push в `main`. Статус — во вкладке **Actions** репозитория
+(если Actions отключены, включите их в Settings → Actions → General).
 
 ## Переменные окружения
 
