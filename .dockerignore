@@ -1,0 +1,9 @@
+**/node_modules
+web/dist
+data
+.npm-cache
+docs
+.git
+.gitignore
+*.log
+**/.DS_Store

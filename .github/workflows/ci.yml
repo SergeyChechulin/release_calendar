@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Тесты и сборка
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            web/package-lock.json
+
+      - name: Установка зависимостей API
+        run: npm ci --prefix server
+
+      - name: Установка зависимостей веб-интерфейса
+        run: npm ci --prefix web
+
+      - name: Сборка веб-интерфейса
+        run: npm run build --prefix web
+
+      - name: Сквозные проверки API
+        run: npm run smoke

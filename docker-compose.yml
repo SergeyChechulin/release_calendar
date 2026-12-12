@@ -1,0 +1,13 @@
+services:
+  release-calendar:
+    build: .
+    container_name: release-calendar
+    ports:
+      - '4000:4000'
+    environment:
+      PORT: 4000
+      # Пароль создаётся только при первой инициализации базы.
+      # ADMIN_PASSWORD: 'задайте-свой-пароль'
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped

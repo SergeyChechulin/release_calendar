@@ -1,0 +1,237 @@
+import express from 'express';
+import { eventDto, canEditEvent, isMemberOf } from '../dto.js';
+import { parseLocalDateTime, formatLocal, timeOf } from '../time.js';
+import { createNotifier } from '../notify.js';
+import {
+  asyncHandler,
+  badRequest,
+  forbidden,
+  notFound,
+  requireInt,
+  requireString,
+  optionalString,
+  requireDate,
+  requireTime,
+  requireUrl,
+  requireIdList,
+} from '../validate.js';
+
+const MAX_RANGE_DAYS = 70;
+
+function dayDiff(from, to) {
+  const a = Date.parse(`${from}T00:00:00Z`);
+  const b = Date.parse(`${to}T00:00:00Z`);
+  return Math.round((b - a) / 86_400_000);
+}
+
+export function eventRoutes(store) {
+  const router = express.Router();
+  const notifier = createNotifier(store);
+
+  const getEvent = (id) => {
+    const row = store.get('SELECT * FROM events WHERE id = ?', id);
+    if (!row) throw notFound('Событие не найдено');
+    return row;
+  };
+
+  const assertDeptExists = (id) => {
+    const dept = store.get('SELECT * FROM departments WHERE id = ?', id);
+    if (!dept) throw badRequest('Департамент не найден');
+    return dept;
+  };
+
+  const validateImpacts = (ids, ownerDeptId) => {
+    const unique = [...new Set(ids)].filter((id) => id !== ownerDeptId);
+    for (const id of unique) assertDeptExists(id);
+    return unique;
+  };
+
+  const replaceImpacts = (eventId, deptIds) => {
+    store.run('DELETE FROM event_impacts WHERE event_id = ?', eventId);
+    for (const deptId of deptIds) {
+      store.run(
+        'INSERT OR IGNORE INTO event_impacts (event_id, department_id) VALUES (?, ?)',
+        eventId,
+        deptId
+      );
+    }
+  };
+
+  // GET /api/events?from=YYYY-MM-DD&to=YYYY-MM-DD
+  router.get(
+    '/events',
+    asyncHandler(async (req, res) => {
+      const from = req.query.from;
+      const to = req.query.to;
+      requireDate(from, 'дата начала');
+      requireDate(to, 'дата окончания');
+      const span = dayDiff(from, to);
+      if (span < 0) throw badRequest('Начало периода больше конца');
+      if (span > MAX_RANGE_DAYS) throw badRequest('Слишком большой период');
+
+      const rows = store.all(
+        `SELECT * FROM events
+         WHERE substr(start_at, 1, 10) >= ? AND substr(start_at, 1, 10) <= ?
+         ORDER BY start_at, id`,
+        from,
+        to
+      );
+      res.json({ events: rows.map((row) => eventDto(store, row, req.user)) });
+    })
+  );
+
+  // POST /api/events
+  router.post(
+    '/events',
+    asyncHandler(async (req, res) => {
+      const body = req.body || {};
+      const title = requireString(body.title, 'Название', { max: 200 });
+      const departmentId = requireInt(body.departmentId, 'департамент');
+      assertDeptExists(departmentId);
+      if (req.user.role !== 'admin' && !isMemberOf(store, req.user.id, departmentId)) {
+        throw forbidden('Создавать события может только участник департамента или администратор');
+      }
+      const startDate = requireDate(body.startDate, 'дата начала');
+      const startTime = requireTime(body.startTime, 'время начала');
+      const durationMinutes = requireInt(body.durationMinutes ?? 60, 'длительность', {
+        min: 15,
+        max: 1440,
+      });
+      const projectUrl = requireUrl(body.projectUrl);
+      const notes = optionalString(body.notes, 'примечание', { max: 2000 });
+      const impactIds = validateImpacts(
+        requireIdList(body.impactDepartmentIds ?? [], 'влияние'),
+        departmentId
+      );
+      const startAt = formatLocal(parseLocalDateTime(startDate, startTime));
+      const now = new Date().toISOString();
+      const result = store.transaction(() => {
+        const info = store.run(
+          `INSERT INTO events
+             (title, department_id, start_at, duration_minutes, project_url, notes,
+              created_by, updated_by, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          title,
+          departmentId,
+          startAt,
+          durationMinutes,
+          projectUrl,
+          notes,
+          req.user.id,
+          req.user.id,
+          now,
+          now
+        );
+        const id = Number(info.lastInsertRowid);
+        replaceImpacts(id, impactIds);
+        return id;
+      });
+
+      const dto = eventDto(store, getEvent(result), req.user);
+      notifier.eventCreated(dto, req.user);
+      res.status(201).json({ event: dto });
+    })
+  );
+
+  // PATCH /api/events/:id — полное обновление полей из формы
+  router.patch(
+    '/events/:id',
+    asyncHandler(async (req, res) => {
+      const id = requireInt(req.params.id, 'id события');
+      const row = getEvent(id);
+      if (!canEditEvent(store, req.user, row)) {
+        throw forbidden('Редактировать событие может только департамент-владелец или администратор');
+      }
+      const body = req.body || {};
+      const title = requireString(body.title, 'Название', { max: 200 });
+      const departmentId = requireInt(body.departmentId, 'департамент');
+      assertDeptExists(departmentId);
+      if (
+        req.user.role !== 'admin' &&
+        !isMemberOf(store, req.user.id, departmentId)
+      ) {
+        throw forbidden('Нельзя передать событие в департамент, в котором вы не состоите');
+      }
+      const startDate = requireDate(body.startDate, 'дата начала');
+      const startTime = requireTime(body.startTime, 'время начала');
+      const durationMinutes = requireInt(body.durationMinutes ?? 60, 'длительность', {
+        min: 15,
+        max: 1440,
+      });
+      const projectUrl = requireUrl(body.projectUrl);
+      const notes = optionalString(body.notes, 'примечание', { max: 2000 });
+      const impactIds = validateImpacts(
+        requireIdList(body.impactDepartmentIds ?? [], 'влияние'),
+        departmentId
+      );
+
+      const startAt = formatLocal(parseLocalDateTime(startDate, startTime));
+      const now = new Date().toISOString();
+      store.transaction(() => {
+        store.run(
+          `UPDATE events SET title = ?, department_id = ?, start_at = ?, duration_minutes = ?,
+             project_url = ?, notes = ?, updated_by = ?, updated_at = ? WHERE id = ?`,
+          title,
+          departmentId,
+          startAt,
+          durationMinutes,
+          projectUrl,
+          notes,
+          req.user.id,
+          now,
+          id
+        );
+        replaceImpacts(id, impactIds);
+      });
+
+      const dto = eventDto(store, getEvent(id), req.user);
+      notifier.eventUpdated(dto, req.user);
+      res.json({ event: dto });
+    })
+  );
+
+  // POST /api/events/:id/move — перенос drag&drop (смена дня и/или времени)
+  router.post(
+    '/events/:id/move',
+    asyncHandler(async (req, res) => {
+      const id = requireInt(req.params.id, 'id события');
+      const row = getEvent(id);
+      if (!canEditEvent(store, req.user, row)) {
+        throw forbidden('Переносить событие может только департамент-владелец или администратор');
+      }
+      const body = req.body || {};
+      const date = requireDate(body.date, 'дата');
+      const startTime = body.startTime ? requireTime(body.startTime, 'время') : timeOf(row.start_at);
+      const startAt = formatLocal(parseLocalDateTime(date, startTime));
+      const now = new Date().toISOString();
+      store.run(
+        'UPDATE events SET start_at = ?, updated_by = ?, updated_at = ? WHERE id = ?',
+        startAt,
+        req.user.id,
+        now,
+        id
+      );
+      const dto = eventDto(store, getEvent(id), req.user);
+      notifier.eventMoved(dto, req.user, row.start_at);
+      res.json({ event: dto });
+    })
+  );
+
+  // DELETE /api/events/:id
+  router.delete(
+    '/events/:id',
+    asyncHandler(async (req, res) => {
+      const id = requireInt(req.params.id, 'id события');
+      const row = getEvent(id);
+      if (!canEditEvent(store, req.user, row)) {
+        throw forbidden('Удалять событие может только департамент-владелец или администратор');
+      }
+      const dto = eventDto(store, row, req.user);
+      store.run('DELETE FROM events WHERE id = ?', id);
+      notifier.eventDeleted(dto, req.user);
+      res.json({ ok: true });
+    })
+  );
+
+  return router;
+}
