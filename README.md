@@ -100,6 +100,21 @@ docker compose up -d --build
 
 Данные хранятся в `./data` (том контейнера `/app/data`).
 
+### Автозапуск
+
+Контейнер объявлен с `restart: unless-stopped`: после старта Docker приложение
+поднимается само и переживает закрытие терминала и перезапуск сессии.
+
+Чтобы Docker запускался при входе в систему, включите
+**Docker Desktop → Settings → General → Start Docker Desktop when you sign in**.
+Иначе после перезагрузки Mac достаточно один раз открыть Docker Desktop —
+контейнер запустится автоматически.
+
+Проверка: `docker compose ps` и http://localhost:4000/api/health.
+
+Команда `npm start` держит процесс только пока открыт терминал — для постоянной
+работы используйте Docker.
+
 ## Репозиторий
 
 Код: [github.com/SergeyChechulin/release_calendar](https://github.com/SergeyChechulin/release_calendar) (private).

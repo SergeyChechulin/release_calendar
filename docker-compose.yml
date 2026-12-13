@@ -1,6 +1,7 @@
 services:
   release-calendar:
     build: .
+    image: release-calendar:local
     container_name: release-calendar
     ports:
       - '4000:4000'
