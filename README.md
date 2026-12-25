@@ -115,6 +115,21 @@ docker compose up -d --build
 Команда `npm start` держит процесс только пока открыт терминал — для постоянной
 работы используйте Docker.
 
+### Запуск в один клик (macOS)
+
+В корне репозитория лежат два исполняемых файла:
+
+- `start.command` — двойной клик запускает `docker compose up -d` и показывает адрес;
+- `stop.command` — двойной клик останавливает контейнер.
+
+> **Важно:** не запускайте образ кнопкой **Run** в Docker Desktop — в этом режиме
+> порт 4000 не публикуется, и календарь недоступен с хоста. Порт задаётся в
+> `docker-compose.yml`, поэтому запускать нужно через `docker compose` (или
+> `start.command`).
+
+Если порт 4000 уже занят (`npm start` в другом терминале или старый процесс),
+остановите его: `lsof -ti tcp:4000 | xargs kill`, затем снова `docker compose up -d`.
+
 ## Репозиторий
 
 Код: [github.com/SergeyChechulin/release_calendar](https://github.com/SergeyChechulin/release_calendar) (private).
