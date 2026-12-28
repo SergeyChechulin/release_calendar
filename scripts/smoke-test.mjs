@@ -274,6 +274,66 @@ try {
     assert.equal(res.event.startAt, `${monday}T18:15:00+03:00`);
   });
 
+  await test('проверка пересечений находит влияющее событие', async () => {
+    const res = await call(tester, 'POST', '/events/conflicts', {
+      departmentId: deptId,
+      startDate: monday,
+      startTime: '18:30',
+      durationMinutes: 30,
+    });
+    assert.ok(
+      res.conflicts.some((e) => e.id === foreignEventId),
+      'ожидалось событие 18:15–18:45, влияющее на департамент'
+    );
+  });
+
+  await test('проверка пересечений не находит событие без влияния на департамент', async () => {
+    const res = await call(tester, 'POST', '/events/conflicts', {
+      departmentId: deptId,
+      startDate: monday,
+      startTime: '12:30',
+      durationMinutes: 30,
+    });
+    assert.equal(res.conflicts.length, 0);
+  });
+
+  await test('проверка пересечений не срабатывает при непересекающемся времени', async () => {
+    const res = await call(tester, 'POST', '/events/conflicts', {
+      departmentId: deptId,
+      startDate: monday,
+      startTime: '18:45',
+      durationMinutes: 30,
+    });
+    assert.equal(res.conflicts.length, 0);
+  });
+
+  await test('проверка пересечений учитывает влияние на другой департамент', async () => {
+    const bootstrap = await call(admin, 'GET', '/bootstrap');
+    const other = bootstrap.departments.find((d) => d.id !== deptId);
+    const res = await call(admin, 'POST', '/events/conflicts', {
+      departmentId: other.id,
+      startDate: monday,
+      startTime: '12:30',
+      durationMinutes: 30,
+    });
+    assert.ok(res.conflicts.some((e) => e.id === ownEventId));
+  });
+
+  await test('проверка пересечений доступна только авторизованным', async () => {
+    await call(
+      session(),
+      'POST',
+      '/events/conflicts',
+      {
+        departmentId: deptId,
+        startDate: monday,
+        startTime: '18:30',
+        durationMinutes: 30,
+      },
+      401
+    );
+  });
+
   await test('событие видно в диапазоне календаря', async () => {
     const res = await call(admin, 'GET', `/events?from=${monday}&to=${monday}`);
     assert.ok(res.events.some((e) => e.id === ownEventId));

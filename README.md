@@ -20,6 +20,10 @@
 - **Перенос drag & drop.** Событие перетаскивается на другой день (и на другое
   время) прямо в сетке; переносить может только департамент-владелец или
   администратор.
+- **Проверка пересечений.** При добавлении события система проверяет, не
+  накладывается ли оно по времени на события, которые могут повлиять на его
+  департамент. Если да — показывается информационное окно со списком пересечений
+  и выбором «Изменить время» или «Добавить всё равно».
 - **Ссылка на проект.** У события есть ссылка на карточку в Focalboard/системе
   управления проектами — открывается в новой вкладке.
 - **Фильтры.** «Все», «Мой департамент», «Влияет на меня» + отбор по значкам
@@ -37,6 +41,7 @@
 | ![Вход](docs/screenshots/01-login.png) Вход | ![Департаменты](docs/screenshots/03-admin-departments.png) Департаменты |
 | ![Карточка события](docs/screenshots/07-event-card.png) Карточка события | ![Просмотр чужого события](docs/screenshots/08-readonly-event.png) Чужое событие — только просмотр |
 | ![Редактор департамента](docs/screenshots/04-department-editor.png) Значок и цвет | ![Праздники](docs/screenshots/06-admin-holidays.png) Производственный календарь |
+| ![Проверка пересечений](docs/screenshots/10-conflict-warning.png) Информационное окно о пересечении | ![Мобильная версия](docs/screenshots/09-mobile.png) Мобильная версия |
 
 ## Быстрый старт
 
@@ -208,6 +213,7 @@ POST   /api/auth/login        {login, password}
 POST   /api/auth/logout
 GET    /api/bootstrap         текущий пользователь, департаменты, настройки, праздники
 GET    /api/events?from&to
+POST   /api/events/conflicts   {departmentId, startDate, startTime, durationMinutes}
 POST   /api/events
 PATCH  /api/events/:id
 POST   /api/events/:id/move   {date, startTime}

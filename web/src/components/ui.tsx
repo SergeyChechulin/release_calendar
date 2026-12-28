@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -11,6 +12,11 @@ import { createPortal } from 'react-dom';
 import { Icon, withAlpha } from './Icons';
 import { initials } from '../lib/dates';
 import type { DeptRef } from '../types';
+
+/* Окна могут открываться друг поверх друга (например, событие и предупреждение
+   о пересечении): Escape должен закрывать только верхнее. */
+let modalIdSeq = 0;
+const modalStack: number[] = [];
 
 /* ---------------- Department visuals ---------------- */
 
@@ -132,18 +138,29 @@ export function Modal({
   footer?: ReactNode;
   size?: 'sm' | 'md' | 'lg';
 }) {
+  const idRef = useRef(0);
+  if (idRef.current === 0) idRef.current = ++modalIdSeq;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
+    const id = idRef.current;
+    modalStack.push(id);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && modalStack[modalStack.length - 1] === id) {
+        onCloseRef.current();
+      }
     };
     document.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.removeEventListener('keydown', onKey);
+      const idx = modalStack.indexOf(id);
+      if (idx !== -1) modalStack.splice(idx, 1);
       document.body.style.overflow = prev;
     };
-  }, [onClose]);
+  }, []);
 
   return createPortal(
     <div

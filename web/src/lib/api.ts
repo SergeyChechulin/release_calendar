@@ -49,6 +49,13 @@ export const api = {
 
   events: (from: string, to: string) =>
     request<{ events: EventItem[] }>('GET', `/events?from=${from}&to=${to}`),
+  eventConflicts: (input: {
+    departmentId: number;
+    startDate: string;
+    startTime: string;
+    durationMinutes: number;
+    excludeEventId?: number;
+  }) => request<{ conflicts: EventItem[] }>('POST', '/events/conflicts', input),
   createEvent: (input: EventInput) => request<{ event: EventItem }>('POST', '/events', input),
   updateEvent: (id: number, input: EventInput) =>
     request<{ event: EventItem }>('PATCH', `/events/${id}`, input),

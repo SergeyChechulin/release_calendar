@@ -1,6 +1,6 @@
 import express from 'express';
 import { eventDto, canEditEvent, isMemberOf } from '../dto.js';
-import { parseLocalDateTime, formatLocal, timeOf } from '../time.js';
+import { parseLocalDateTime, formatLocal, timeOf, addDays } from '../time.js';
 import { createNotifier } from '../notify.js';
 import {
   asyncHandler,
@@ -77,6 +77,52 @@ export function eventRoutes(store) {
         to
       );
       res.json({ events: rows.map((row) => eventDto(store, row, req.user)) });
+    })
+  );
+
+  // POST /api/events/conflicts — события, которые могут повлиять на департамент
+  // в интервале [startDate startTime; +durationMinutes].
+  router.post(
+    '/events/conflicts',
+    asyncHandler(async (req, res) => {
+      const body = req.body || {};
+      const departmentId = requireInt(body.departmentId, 'департамент');
+      assertDeptExists(departmentId);
+      const startDate = requireDate(body.startDate, 'дата начала');
+      const startTime = requireTime(body.startTime, 'время начала');
+      const durationMinutes = requireInt(body.durationMinutes ?? 60, 'длительность', {
+        min: 15,
+        max: 1440,
+      });
+      const excludeEventId =
+        body.excludeEventId === undefined || body.excludeEventId === null
+          ? null
+          : requireInt(body.excludeEventId, 'id события');
+
+      const start = Date.parse(formatLocal(parseLocalDateTime(startDate, startTime)));
+      const end = start + durationMinutes * 60_000;
+      // Событие может начаться максимум за сутки до нового и пересечь полночь,
+      // поэтому берём соседние даты и сравниваем точные интервалы.
+      const rows = store.all(
+        `SELECT * FROM events
+         WHERE substr(start_at, 1, 10) BETWEEN ? AND ?
+         ORDER BY start_at, id`,
+        addDays(startDate, -1),
+        addDays(startDate, 1)
+      );
+      const conflicts = rows.filter((row) => {
+        if (excludeEventId && row.id === excludeEventId) return false;
+        const existingStart = Date.parse(row.start_at);
+        const existingEnd = existingStart + row.duration_minutes * 60_000;
+        if (existingStart >= end || existingEnd <= start) return false;
+        const impacts = store.get(
+          'SELECT 1 AS ok FROM event_impacts WHERE event_id = ? AND department_id = ?',
+          row.id,
+          departmentId
+        );
+        return Boolean(impacts);
+      });
+      res.json({ conflicts: conflicts.map((row) => eventDto(store, row, req.user)) });
     })
   );
 
