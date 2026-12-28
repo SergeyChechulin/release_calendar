@@ -53,6 +53,7 @@
 | ![Редактор департамента](docs/screenshots/04-department-editor.png) Значок и цвет | ![Праздники](docs/screenshots/06-admin-holidays.png) Производственный календарь |
 | ![Проверка пересечений](docs/screenshots/10-conflict-warning.png) Информационное окно о пересечении | ![Мобильная версия](docs/screenshots/09-mobile.png) Мобильная версия |
 | ![Сквозной поиск](docs/screenshots/11-search.png) Сквозной поиск с подсказками | ![Форма события](docs/screenshots/12-time-24h.png) Время в 24-часовом формате |
+| ![Ошибка в шапке](docs/screenshots/13-header-error.png) Ошибка проверки формы в шапке окна | |
 
 ## Быстрый старт
 

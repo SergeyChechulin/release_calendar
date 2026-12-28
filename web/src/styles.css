@@ -1462,10 +1462,39 @@ a {
 .modal-head {
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
+  gap: 14px;
   padding: 18px 20px 14px;
   border-bottom: 1px solid var(--border);
+}
+
+.modal-head-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.modal-head > .icon-btn {
+  flex: none;
+}
+
+.modal-header-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  flex: 0 1 auto;
+  max-width: 48%;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: var(--danger-weak);
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 12px;
+  line-height: 1.35;
+  animation: fade-in 0.15s ease;
+}
+
+.modal-header-error svg {
+  flex: none;
+  margin-top: 1px;
 }
 
 .modal-title {
@@ -2585,6 +2614,16 @@ a {
   .modal-foot {
     padding-left: 15px;
     padding-right: 15px;
+  }
+
+  .modal-head {
+    flex-wrap: wrap;
+  }
+
+  .modal-header-error {
+    order: 3;
+    flex-basis: 100%;
+    max-width: 100%;
   }
 
   .event-preview {

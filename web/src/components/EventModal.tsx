@@ -210,6 +210,7 @@ export function EventModal({
     <Modal
       title={mode === 'create' ? 'Новое событие' : readOnly ? 'Событие' : 'Редактирование события'}
       subtitle={date ? `${dayLabel(date)}, ${weekday}` : undefined}
+      headerError={error}
       onClose={onClose}
       size="lg"
       footer={
@@ -465,13 +466,6 @@ export function EventModal({
               {startMinutes !== null ? `${hhmm(startMinutes)}–${endLabel}` : time}
             </div>
           </div>
-        </div>
-      )}
-
-      {error && (
-        <div className="form-error" role="alert">
-          <Icon name="alert-triangle" size={16} />
-          <span>{error}</span>
         </div>
       )}
 

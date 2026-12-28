@@ -126,6 +126,7 @@ export function Avatar({
 export function Modal({
   title,
   subtitle,
+  headerError,
   onClose,
   children,
   footer,
@@ -133,6 +134,7 @@ export function Modal({
 }: {
   title: string;
   subtitle?: string;
+  headerError?: string | null;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
@@ -171,10 +173,16 @@ export function Modal({
     >
       <div className={`modal modal-${size}`} role="dialog" aria-modal="true" aria-label={title}>
         <header className="modal-head">
-          <div>
+          <div className="modal-head-text">
             <h2 className="modal-title">{title}</h2>
             {subtitle && <p className="modal-subtitle">{subtitle}</p>}
           </div>
+          {headerError && (
+            <div className="modal-header-error" role="alert">
+              <Icon name="alert-triangle" size={15} />
+              <span>{headerError}</span>
+            </div>
+          )}
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Закрыть">
             <Icon name="x" size={18} />
           </button>
