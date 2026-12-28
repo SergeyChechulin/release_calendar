@@ -57,6 +57,40 @@ export function eventRoutes(store) {
     }
   };
 
+  // События, которые могут повлиять на департамент в заданном интервале.
+  const findConflicts = ({
+    departmentId,
+    startDate,
+    startTime,
+    durationMinutes,
+    excludeEventId,
+  }) => {
+    const start = Date.parse(formatLocal(parseLocalDateTime(startDate, startTime)));
+    const end = start + durationMinutes * 60_000;
+    // Событие может начаться максимум за сутки до нового и пересечь полночь,
+    // поэтому берём соседние даты и сравниваем точные интервалы.
+    const rows = store.all(
+      `SELECT * FROM events
+       WHERE substr(start_at, 1, 10) BETWEEN ? AND ?
+       ORDER BY start_at, id`,
+      addDays(startDate, -1),
+      addDays(startDate, 1)
+    );
+    return rows.filter((row) => {
+      if (excludeEventId && row.id === excludeEventId) return false;
+      const existingStart = Date.parse(row.start_at);
+      const existingEnd = existingStart + row.duration_minutes * 60_000;
+      if (existingStart >= end || existingEnd <= start) return false;
+      return Boolean(
+        store.get(
+          'SELECT 1 AS ok FROM event_impacts WHERE event_id = ? AND department_id = ?',
+          row.id,
+          departmentId
+        )
+      );
+    });
+  };
+
   // GET /api/events?from=YYYY-MM-DD&to=YYYY-MM-DD
   router.get(
     '/events',
@@ -132,28 +166,12 @@ export function eventRoutes(store) {
           ? null
           : requireInt(body.excludeEventId, 'id события');
 
-      const start = Date.parse(formatLocal(parseLocalDateTime(startDate, startTime)));
-      const end = start + durationMinutes * 60_000;
-      // Событие может начаться максимум за сутки до нового и пересечь полночь,
-      // поэтому берём соседние даты и сравниваем точные интервалы.
-      const rows = store.all(
-        `SELECT * FROM events
-         WHERE substr(start_at, 1, 10) BETWEEN ? AND ?
-         ORDER BY start_at, id`,
-        addDays(startDate, -1),
-        addDays(startDate, 1)
-      );
-      const conflicts = rows.filter((row) => {
-        if (excludeEventId && row.id === excludeEventId) return false;
-        const existingStart = Date.parse(row.start_at);
-        const existingEnd = existingStart + row.duration_minutes * 60_000;
-        if (existingStart >= end || existingEnd <= start) return false;
-        const impacts = store.get(
-          'SELECT 1 AS ok FROM event_impacts WHERE event_id = ? AND department_id = ?',
-          row.id,
-          departmentId
-        );
-        return Boolean(impacts);
+      const conflicts = findConflicts({
+        departmentId,
+        startDate,
+        startTime,
+        durationMinutes,
+        excludeEventId,
       });
       res.json({ conflicts: conflicts.map((row) => eventDto(store, row, req.user)) });
     })
@@ -281,6 +299,24 @@ export function eventRoutes(store) {
       const body = req.body || {};
       const date = requireDate(body.date, 'дата');
       const startTime = body.startTime ? requireTime(body.startTime, 'время') : timeOf(row.start_at);
+      // Обходить пересечение с влияющими событиями может только администратор.
+      if (req.user.role !== 'admin') {
+        const conflicts = findConflicts({
+          departmentId: row.department_id,
+          startDate: date,
+          startTime,
+          durationMinutes: row.duration_minutes,
+          excludeEventId: row.id,
+        });
+        if (conflicts.length > 0) {
+          const dept = store.get('SELECT name FROM departments WHERE id = ?', row.department_id);
+          throw forbidden(
+            `На это время уже есть события, которые могут повлиять на департамент «${
+              dept?.name ?? ''
+            }». Перенести событие может только администратор.`
+          );
+        }
+      }
       const startAt = formatLocal(parseLocalDateTime(date, startTime));
       const now = new Date().toISOString();
       store.run(

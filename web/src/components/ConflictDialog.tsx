@@ -10,7 +10,8 @@ interface ConflictDialogProps {
   startTime: string;
   durationMinutes: number;
   cancelLabel: string;
-  confirmLabel: string;
+  confirmLabel?: string;
+  restrictionNote?: string;
   busy?: boolean;
   busyLabel?: string;
   onCancel: () => void;
@@ -26,6 +27,7 @@ export function ConflictDialog({
   durationMinutes,
   cancelLabel,
   confirmLabel,
+  restrictionNote,
   busy,
   busyLabel = 'Сохраняем…',
   onCancel,
@@ -47,15 +49,19 @@ export function ConflictDialog({
           <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={busy}>
             {cancelLabel}
           </button>
-          <span className="spacer" />
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={onConfirm}
-            disabled={busy}
-          >
-            {busy ? busyLabel : confirmLabel}
-          </button>
+          {confirmLabel && (
+            <>
+              <span className="spacer" />
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={onConfirm}
+                disabled={busy}
+              >
+                {busy ? busyLabel : confirmLabel}
+              </button>
+            </>
+          )}
         </>
       }
     >
@@ -67,6 +73,12 @@ export function ConflictDialog({
           {department?.name ?? '—'}». Проверьте, нет ли конфликта, или измените время.
         </span>
       </div>
+      {restrictionNote && (
+        <div className="notice notice-info" style={{ marginTop: 8 }}>
+          <Icon name="info" size={16} />
+          <span>{restrictionNote}</span>
+        </div>
+      )}
       <ul className="conflict-list">
         {conflicts.map((c) => {
           const st = parseStart(c.startAt);

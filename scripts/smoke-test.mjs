@@ -365,6 +365,32 @@ try {
     assert.ok(res.conflicts.some((e) => e.id === foreignEventId));
   });
 
+  await test('пользователь не может перенести событие на время влияющего события', async () => {
+    await call(
+      tester,
+      'POST',
+      `/events/${ownEventId}/move`,
+      { date: monday, startTime: '18:30' },
+      403
+    );
+    const res = await call(admin, 'GET', `/events?from=${monday}&to=${monday}`);
+    const ev = res.events.find((e) => e.id === ownEventId);
+    assert.equal(ev.startAt, `${monday}T12:00:00+03:00`);
+  });
+
+  await test('администратор может перенести событие на время влияющего события', async () => {
+    const res = await call(admin, 'POST', `/events/${ownEventId}/move`, {
+      date: monday,
+      startTime: '18:30',
+    });
+    assert.equal(res.event.startAt, `${monday}T18:30:00+03:00`);
+    // Возвращаем исходное время, чтобы не влиять на дальнейшие проверки.
+    await call(admin, 'POST', `/events/${ownEventId}/move`, {
+      date: monday,
+      startTime: '12:00',
+    });
+  });
+
   await test('поиск находит событие по названию без учёта регистра', async () => {
     const res = await call(
       tester,

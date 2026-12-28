@@ -517,7 +517,12 @@ export function CalendarView({ user, departments, holidays, onUnauthorized }: Ca
           startTime={pendingMove.startTime}
           durationMinutes={pendingMove.event.durationMinutes}
           cancelLabel="Отменить перенос"
-          confirmLabel="Перенести всё равно"
+          confirmLabel={user.role === 'admin' ? 'Перенести всё равно' : undefined}
+          restrictionNote={
+            user.role === 'admin'
+              ? undefined
+              : 'Перенести событие на это время, несмотря на пересечение, может только администратор.'
+          }
           busyLabel="Переносим…"
           onCancel={() => setPendingMove(null)}
           onConfirm={confirmMove}
