@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon, withAlpha } from './Icons';
 import { DeptBadge, DeptChip, useToast } from './ui';
 import { EventModal } from './EventModal';
+import { ConflictDialog } from './ConflictDialog';
 import { api, ApiError } from '../lib/api';
 import {
   addDays,
@@ -42,6 +43,12 @@ type ModalState =
 
 type DragState = { id: number } | null;
 type DropState = { date: string; minutes: number } | null;
+type PendingMove = {
+  event: EventItem;
+  date: string;
+  startTime: string;
+  conflicts: EventItem[];
+};
 
 function nowMinutesMoscow(): number {
   const parts = new Intl.DateTimeFormat('en-GB', {
@@ -65,6 +72,7 @@ export function CalendarView({ user, departments, holidays, onUnauthorized }: Ca
   const [modal, setModal] = useState<ModalState | null>(null);
   const [dragId, setDragId] = useState<number | null>(null);
   const [drop, setDrop] = useState<DropState>(null);
+  const [pendingMove, setPendingMove] = useState<PendingMove | null>(null);
   const [, setTick] = useState(0);
 
   useEffect(() => {
@@ -185,11 +193,7 @@ export function CalendarView({ user, departments, holidays, onUnauthorized }: Ca
     setEvents((prev) => prev.filter((e) => e.id !== id));
   };
 
-  const handleMove = async (ev: EventItem, date: string, minutes: number) => {
-    if (!ev.canEdit) return;
-    const time = hhmm(snapMinutes(minutes));
-    const current = parseStart(ev.startAt);
-    if (current.date === date && current.time === time) return;
+  const performMove = async (ev: EventItem, date: string, time: string) => {
     const snapshot = events;
     setEvents((prev) =>
       prev.map((e) => (e.id === ev.id ? { ...e, startAt: isoFrom(date, time) } : e))
@@ -206,6 +210,43 @@ export function CalendarView({ user, departments, holidays, onUnauthorized }: Ca
       }
       toast('error', err instanceof Error ? err.message : 'Не удалось перенести событие');
     }
+  };
+
+  const requestMove = async (ev: EventItem, date: string, minutes: number) => {
+    if (!ev.canEdit) return;
+    const time = hhmm(snapMinutes(minutes));
+    const current = parseStart(ev.startAt);
+    if (current.date === date && current.time === time) return;
+    try {
+      // Проверяем, не пересекается ли перенос с событиями, которые могут
+      // повлиять на департамент-владельца (само событие исключаем).
+      const { conflicts } = await api.eventConflicts({
+        departmentId: ev.department.id,
+        startDate: date,
+        startTime: time,
+        durationMinutes: ev.durationMinutes,
+        excludeEventId: ev.id,
+      });
+      if (conflicts.length > 0) {
+        setPendingMove({ event: ev, date, startTime: time, conflicts });
+        return;
+      }
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      toast('error', err instanceof Error ? err.message : 'Не удалось проверить пересечения');
+      return;
+    }
+    await performMove(ev, date, time);
+  };
+
+  const confirmMove = () => {
+    if (!pendingMove) return;
+    const { event, date, startTime } = pendingMove;
+    setPendingMove(null);
+    void performMove(event, date, startTime);
   };
 
   const toggleDeptFilter = (id: number) => {
@@ -400,7 +441,7 @@ export function CalendarView({ user, departments, holidays, onUnauthorized }: Ca
               setDragId(null);
               setDrop(null);
               const ev = events.find((e) => e.id === id);
-              if (ev) handleMove(ev, date, minutes);
+              if (ev) void requestMove(ev, date, minutes);
             }}
             onDropCancel={() => setDrop(null)}
             onOpenCreate={openCreate}
@@ -429,6 +470,20 @@ export function CalendarView({ user, departments, holidays, onUnauthorized }: Ca
           onClose={() => setModal(null)}
           onSaved={handleSaved}
           onDeleted={handleDeleted}
+        />
+      )}
+      {pendingMove && (
+        <ConflictDialog
+          conflicts={pendingMove.conflicts}
+          department={pendingMove.event.department}
+          date={pendingMove.date}
+          startTime={pendingMove.startTime}
+          durationMinutes={pendingMove.event.durationMinutes}
+          cancelLabel="Отменить перенос"
+          confirmLabel="Перенести всё равно"
+          busyLabel="Переносим…"
+          onCancel={() => setPendingMove(null)}
+          onConfirm={confirmMove}
         />
       )}
     </div>

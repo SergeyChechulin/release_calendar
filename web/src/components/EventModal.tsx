@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Icon, withAlpha } from './Icons';
 import { DeptBadge, Field, Modal, useToast } from './ui';
+import { ConflictDialog } from './ConflictDialog';
 import { api } from '../lib/api';
 import {
   dayLabel,
@@ -133,14 +134,23 @@ export function EventModal({
     };
     setBusy(true);
     try {
-      if (mode === 'create') {
-        // Если на это время уже есть события, которые могут повлиять на
-        // департамент владельца, показываем информационное окно до сохранения.
+      // Проверяем пересечения при создании, а также при изменении времени
+      // (или департамента) существующего события. Правка только названия,
+      // ссылки или примечания предупреждений не вызывает.
+      const timeOrDeptChanged =
+        mode === 'edit' && event && start
+          ? departmentId !== event.department.id ||
+            date !== start.date ||
+            time !== start.time ||
+            duration !== event.durationMinutes
+          : false;
+      if (mode === 'create' || timeOrDeptChanged) {
         const { conflicts: found } = await api.eventConflicts({
           departmentId: payload.departmentId,
           startDate: payload.startDate,
           startTime: payload.startTime,
           durationMinutes: payload.durationMinutes,
+          ...(mode === 'edit' && event ? { excludeEventId: event.id } : {}),
         });
         if (found.length > 0) {
           setPendingPayload(payload);
@@ -192,14 +202,6 @@ export function EventModal({
   const weekday = date ? WEEKDAYS_FULL[weekdayIndex(date)] : '';
   const conflictDept =
     departments.find((d) => d.id === pendingPayload?.departmentId) ?? selectedDept;
-  const conflictDate = pendingPayload?.startDate ?? date;
-  const conflictStartTime = pendingPayload?.startTime ?? time;
-  const conflictEndLabel = pendingPayload
-    ? endTime(
-        Number(conflictStartTime.slice(0, 2)) * 60 + Number(conflictStartTime.slice(3, 5)),
-        pendingPayload.durationMinutes
-      )
-    : endLabel;
 
   return (
     <>
@@ -457,79 +459,20 @@ export function EventModal({
       )}
     </Modal>
 
-      {conflicts && conflicts.length > 0 && (
-        <Modal
-          title="На это время уже есть события"
-          subtitle={
-            conflictDept
-              ? `Они могут повлиять на департамент «${conflictDept.name}»`
-              : undefined
-          }
-          onClose={cancelConflicts}
-          size="md"
-          footer={
-            <>
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={cancelConflicts}
-                disabled={busy}
-              >
-                Изменить время
-              </button>
-              <span className="spacer" />
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={addDespiteConflicts}
-                disabled={busy}
-              >
-                {busy ? 'Добавляем…' : 'Добавить всё равно'}
-              </button>
-            </>
-          }
-        >
-          <div className="notice notice-warn">
-            <Icon name="alert-triangle" size={16} />
-            <span>
-              На выбранное время ({conflictDate ? dayLabel(conflictDate) : 'дата'},{' '}
-              {conflictStartTime}–{conflictEndLabel}) уже запланированы события, которые могут
-              повлиять на департамент «{conflictDept?.name ?? '—'}». Проверьте, нет ли
-              конфликта, или измените время.
-            </span>
-          </div>
-          <ul className="conflict-list">
-            {conflicts.map((c) => {
-              const st = parseStart(c.startAt);
-              return (
-                <li
-                  key={c.id}
-                  className="conflict-item"
-                  style={{ borderLeftColor: c.department.color }}
-                >
-                  <div className="conflict-main">
-                    <DeptBadge dept={c.department} size={22} />
-                    <div className="conflict-text">
-                      <div className="conflict-title">{c.title}</div>
-                      <div className="conflict-meta">
-                        {dayLabel(st.date)}, {hhmm(st.minutes)}–
-                        {endTime(st.minutes, c.durationMinutes)} · {c.department.name}
-                      </div>
-                    </div>
-                  </div>
-                  {c.impacts.length > 0 && (
-                    <div className="conflict-impacts">
-                      <span>Влияет на:</span>
-                      {c.impacts.map((d) => (
-                        <DeptBadge key={d.id} dept={d} size={16} />
-                      ))}
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </Modal>
+      {conflicts && conflicts.length > 0 && pendingPayload && (
+        <ConflictDialog
+          conflicts={conflicts}
+          department={conflictDept}
+          date={pendingPayload.startDate}
+          startTime={pendingPayload.startTime}
+          durationMinutes={pendingPayload.durationMinutes}
+          cancelLabel={mode === 'create' ? 'Изменить время' : 'Вернуться'}
+          confirmLabel={mode === 'create' ? 'Добавить всё равно' : 'Сохранить всё равно'}
+          busyLabel={mode === 'create' ? 'Добавляем…' : 'Сохраняем…'}
+          busy={busy}
+          onCancel={cancelConflicts}
+          onConfirm={addDespiteConflicts}
+        />
       )}
     </>
   );

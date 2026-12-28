@@ -334,6 +334,37 @@ try {
     );
   });
 
+  await test('проверка пересечений при правке исключает само событие', async () => {
+    const bootstrap = await call(admin, 'GET', '/bootstrap');
+    const other = bootstrap.departments.find((d) => d.id !== deptId);
+    const without = await call(admin, 'POST', '/events/conflicts', {
+      departmentId: other.id,
+      startDate: monday,
+      startTime: '12:30',
+      durationMinutes: 30,
+    });
+    assert.ok(without.conflicts.some((e) => e.id === ownEventId));
+    const res = await call(admin, 'POST', '/events/conflicts', {
+      departmentId: other.id,
+      startDate: monday,
+      startTime: '12:30',
+      durationMinutes: 30,
+      excludeEventId: ownEventId,
+    });
+    assert.equal(res.conflicts.length, 0);
+  });
+
+  await test('проверка пересечений при переносе находит влияющее событие', async () => {
+    const res = await call(tester, 'POST', '/events/conflicts', {
+      departmentId: deptId,
+      startDate: monday,
+      startTime: '18:30',
+      durationMinutes: 30,
+      excludeEventId: ownEventId,
+    });
+    assert.ok(res.conflicts.some((e) => e.id === foreignEventId));
+  });
+
   await test('событие видно в диапазоне календаря', async () => {
     const res = await call(admin, 'GET', `/events?from=${monday}&to=${monday}`);
     assert.ok(res.events.some((e) => e.id === ownEventId));
