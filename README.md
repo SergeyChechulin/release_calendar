@@ -161,6 +161,28 @@ CI-пайплайн [.github/workflows/ci.yml](.github/workflows/ci.yml) соб�
 сквозные проверки API при каждом push в `main`. Статус — во вкладке **Actions** репозитория
 (если Actions отключены, включите их в Settings → Actions → General).
 
+## Поднять внутри сети (кратко)
+
+На машине или сервере с Docker:
+
+```bash
+git clone git@github.com:SergeyChechulin/release_calendar.git
+cd release_calendar
+ADMIN_PASSWORD='придумайте-пароль' docker compose up -d --build
+```
+
+Контейнер слушает все интерфейсы на порту 4000, поэтому коллегам доступен адрес
+`http://<IP-машины>:4000` (IP узнать: `ipconfig getifaddr en0` в macOS или
+`hostname -I` в Linux). Проверка: `curl http://<IP-машины>:4000/api/health`.
+
+- Откройте входящий порт 4000/tcp в фаерволе (Linux: `sudo ufw allow 4000/tcp`;
+  macOS: Системные настройки → Сеть → Брандмауэр, разрешить входящие для Docker).
+- База данных — папка `data/`; перенос на другой сервер = скопировать `data/`.
+- Обновление: `git pull && docker compose up -d --build`.
+- Остановка: `docker compose down`.
+- В интернет не публикуйте; для HTTPS поставьте перед портом 4000 обратный
+  прокси (Caddy/nginx).
+
 ## Переменные окружения
 
 | Переменная | По умолчанию | Назначение |

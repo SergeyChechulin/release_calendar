@@ -7,8 +7,10 @@ services:
       - '4000:4000'
     environment:
       PORT: 4000
-      # Пароль создаётся только при первой инициализации базы.
-      # ADMIN_PASSWORD: 'задайте-свой-пароль'
+      # Пароль администратора используется только при первой инициализации
+      # пустой базы. Можно задать при первом запуске:
+      #   ADMIN_PASSWORD='...' docker compose up -d --build
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
     volumes:
       - ./data:/app/data
     restart: unless-stopped
