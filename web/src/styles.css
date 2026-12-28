@@ -1250,6 +1250,75 @@ a {
   cursor: not-allowed;
 }
 
+/* ---------------- Дата в формате ДД.ММ.ГГГГ ---------------- */
+
+.date-field {
+  position: relative;
+}
+
+.date-field .date-display {
+  padding-right: 36px;
+  font-variant-numeric: tabular-nums;
+}
+
+.date-icon {
+  position: absolute;
+  right: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.date-native {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.date-native:disabled {
+  cursor: not-allowed;
+}
+
+.date-field:focus-within .date-display {
+  border-color: #a5b4fc;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+}
+
+/* ---------------- Время в 24-часовом формате ---------------- */
+
+.time-selects {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.time-selects .time-part {
+  width: auto;
+  flex: 1;
+  min-width: 68px;
+  padding-left: 10px;
+  padding-right: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.time-sep {
+  font-weight: 650;
+  color: #64748b;
+}
+
+.time-format {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
 /* ---------------- Импact-чипы ---------------- */
 
 .impact-list {

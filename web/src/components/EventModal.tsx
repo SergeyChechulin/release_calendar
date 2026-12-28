@@ -25,6 +25,8 @@ interface Props {
 }
 
 const DURATION_PRESETS = [30, 60, 90, 120, 180, 240];
+const HOUR_OPTIONS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
+const MINUTE_OPTIONS = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
 
 export function EventModal({
   mode,
@@ -322,13 +324,28 @@ export function EventModal({
 
         <div className="form-row form-row-2">
           <Field label="Дата" required>
-            <input
-              className="input"
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              disabled={readOnly}
-            />
+            <div className="date-field">
+              <input
+                className="input date-display"
+                value={date ? `${date.slice(8, 10)}.${date.slice(5, 7)}.${date.slice(0, 4)}` : ''}
+                placeholder="ДД.ММ.ГГГГ"
+                readOnly
+                tabIndex={-1}
+                aria-hidden="true"
+                disabled={readOnly}
+              />
+              <span className="date-icon" aria-hidden="true">
+                <Icon name="calendar" size={16} />
+              </span>
+              <input
+                className="date-native"
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                disabled={readOnly}
+                aria-label="Дата события"
+              />
+            </div>
           </Field>
           <Field
             label="Время начала"
@@ -341,14 +358,36 @@ export function EventModal({
                 : undefined
             }
           >
-            <input
-              className="input"
-              type="time"
-              step={900}
-              value={time}
-              onChange={(e) => setTime(e.target.value)}
-              disabled={readOnly}
-            />
+            <div className="time-selects">
+              <select
+                className="input time-part"
+                value={time.slice(0, 2)}
+                onChange={(e) => setTime(`${e.target.value}:${time.slice(3, 5) || '00'}`)}
+                disabled={readOnly}
+                aria-label="Часы (24-часовой формат)"
+              >
+                {HOUR_OPTIONS.map((h) => (
+                  <option key={h} value={h}>
+                    {h}
+                  </option>
+                ))}
+              </select>
+              <span className="time-sep">:</span>
+              <select
+                className="input time-part"
+                value={time.slice(3, 5)}
+                onChange={(e) => setTime(`${time.slice(0, 2)}:${e.target.value}`)}
+                disabled={readOnly}
+                aria-label="Минуты"
+              >
+                {MINUTE_OPTIONS.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+              <span className="time-format">24 ч</span>
+            </div>
           </Field>
         </div>
 
