@@ -65,6 +65,7 @@ npm install
 npm --prefix server install
 npm --prefix web install
 
+npm run build                               # собрать фронтенд
 ADMIN_PASSWORD='задайте-пароль' npm start   # http://localhost:4000
 ```
 
@@ -91,14 +92,32 @@ npm run seed:demo
 Проверить демо-доступ можно так: администратор `admin` (пароль, который вы задали
 при первом запуске) и любой демо-пользователь.
 
-### Режим разработки
+### Режим разработки (для доработок на другом ПК)
+
+Нужны Node.js 24+ и npm; Docker для разработки не нужен.
 
 ```bash
+git clone git@github.com:SergeyChechulin/release_calendar.git
+cd release_calendar
+npm --prefix server install
+npm --prefix web install
+npm install                 # необязательно: только для браузерных тестов
+npm run seed:demo           # необязательно: демо-пользователи и события
 npm run dev
 ```
 
-Поднимает API на `http://localhost:4000` (авто-перезапуск) и Vite на
-`http://localhost:5173` с проксированием `/api`.
+Открывать `http://localhost:5173` — это Vite с горячей перезагрузкой; запросы
+`/api` он проксирует на API `http://127.0.0.1:4000`. Сервер API запускается с
+`node --watch` и сам перезапускается при изменении файлов в `server/src`.
+
+При первом запуске база `data/release-calendar.db` создаётся автоматически,
+пароль администратора `admin` печатается в консоль (или берётся из
+`ADMIN_PASSWORD`). Демо-пользователи после `seed:demo` — пароль `demo12345`.
+Если на этом ПК уже запущена Docker-версия, сначала остановите её
+(`docker compose down`) — оба варианта используют порт 4000.
+
+Сборка и запуск как на сервере: `npm run build && npm start`
+(в PowerShell пароль: `$env:ADMIN_PASSWORD='...'; npm start`).
 
 ### Тесты
 
