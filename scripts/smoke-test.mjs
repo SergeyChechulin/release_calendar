@@ -391,6 +391,89 @@ try {
     });
   });
 
+  await test('пользователь не может создать событие с пересечением', async () => {
+    await call(
+      tester,
+      'POST',
+      '/events',
+      {
+        title: 'Конфликтное создание',
+        departmentId: deptId,
+        startDate: monday,
+        startTime: '18:30',
+        durationMinutes: 30,
+        projectUrl: '',
+        notes: '',
+        impactDepartmentIds: [],
+      },
+      403
+    );
+    const list = await call(admin, 'GET', `/events?from=${monday}&to=${monday}`);
+    assert.ok(!list.events.some((e) => e.title === 'Конфликтное создание'));
+  });
+
+  await test('администратор может создать событие с пересечением', async () => {
+    const res = await call(
+      admin,
+      'POST',
+      '/events',
+      {
+        title: 'Конфликтное создание (админ)',
+        departmentId: deptId,
+        startDate: monday,
+        startTime: '18:30',
+        durationMinutes: 30,
+        projectUrl: '',
+        notes: '',
+        impactDepartmentIds: [],
+      },
+      201
+    );
+    await call(admin, 'DELETE', `/events/${res.event.id}`);
+  });
+
+  await test('пользователь не может сохранить изменение времени в конфликт', async () => {
+    const bootstrap = await call(admin, 'GET', '/bootstrap');
+    const other = bootstrap.departments.find((d) => d.id !== deptId);
+    await call(
+      tester,
+      'PATCH',
+      `/events/${ownEventId}`,
+      {
+        title: 'Тестовый релиз (обновлён)',
+        departmentId: deptId,
+        startDate: monday,
+        startTime: '18:30',
+        durationMinutes: 90,
+        projectUrl: 'http://focalboard.local/card/1',
+        notes: 'проверка',
+        impactDepartmentIds: [other.id],
+      },
+      403
+    );
+    const res = await call(admin, 'GET', `/events?from=${monday}&to=${monday}`);
+    const ev = res.events.find((e) => e.id === ownEventId);
+    assert.equal(ev.startAt, `${monday}T12:00:00+03:00`);
+  });
+
+  await test('администратор может сохранить изменение времени в конфликт', async () => {
+    const bootstrap = await call(admin, 'GET', '/bootstrap');
+    const other = bootstrap.departments.find((d) => d.id !== deptId);
+    const payload = {
+      title: 'Тестовый релиз (обновлён)',
+      departmentId: deptId,
+      startDate: monday,
+      startTime: '18:30',
+      durationMinutes: 90,
+      projectUrl: 'http://focalboard.local/card/1',
+      notes: 'проверка',
+      impactDepartmentIds: [other.id],
+    };
+    const res = await call(admin, 'PATCH', `/events/${ownEventId}`, payload);
+    assert.equal(res.event.startAt, `${monday}T18:30:00+03:00`);
+    await call(admin, 'PATCH', `/events/${ownEventId}`, { ...payload, startTime: '12:00' });
+  });
+
   await test('поиск находит событие по названию без учёта регистра', async () => {
     const res = await call(
       tester,

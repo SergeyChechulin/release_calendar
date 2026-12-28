@@ -500,7 +500,20 @@ export function EventModal({
           startTime={pendingPayload.startTime}
           durationMinutes={pendingPayload.durationMinutes}
           cancelLabel={mode === 'create' ? 'Изменить время' : 'Вернуться'}
-          confirmLabel={mode === 'create' ? 'Добавить всё равно' : 'Сохранить всё равно'}
+          confirmLabel={
+            user.role === 'admin'
+              ? mode === 'create'
+                ? 'Добавить всё равно'
+                : 'Сохранить всё равно'
+              : undefined
+          }
+          restrictionNote={
+            user.role === 'admin'
+              ? undefined
+              : mode === 'create'
+                ? 'Создать событие на это время, несмотря на пересечение, может только администратор.'
+                : 'Сохранить событие на это время, несмотря на пересечение, может только администратор.'
+          }
           busyLabel={mode === 'create' ? 'Добавляем…' : 'Сохраняем…'}
           busy={busy}
           onCancel={cancelConflicts}

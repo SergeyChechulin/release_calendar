@@ -201,6 +201,23 @@ export function eventRoutes(store) {
         departmentId
       );
       const startAt = formatLocal(parseLocalDateTime(startDate, startTime));
+      // Обходить пересечение с влияющими событиями может только администратор.
+      if (req.user.role !== 'admin') {
+        const conflicts = findConflicts({
+          departmentId,
+          startDate,
+          startTime,
+          durationMinutes,
+        });
+        if (conflicts.length > 0) {
+          const dept = store.get('SELECT name FROM departments WHERE id = ?', departmentId);
+          throw forbidden(
+            `На это время уже есть события, которые могут повлиять на департамент «${
+              dept?.name ?? ''
+            }». Создать событие с пересечением может только администратор.`
+          );
+        }
+      }
       const now = new Date().toISOString();
       const result = store.transaction(() => {
         const info = store.run(
@@ -263,6 +280,30 @@ export function eventRoutes(store) {
       );
 
       const startAt = formatLocal(parseLocalDateTime(startDate, startTime));
+      // Правка названия/ссылки/примечания не проверяется; при изменении
+      // времени, длительности или департамента обходить пересечение может
+      // только администратор.
+      const timeOrDeptChanged =
+        departmentId !== row.department_id ||
+        startAt !== row.start_at ||
+        durationMinutes !== row.duration_minutes;
+      if (timeOrDeptChanged && req.user.role !== 'admin') {
+        const conflicts = findConflicts({
+          departmentId,
+          startDate,
+          startTime,
+          durationMinutes,
+          excludeEventId: id,
+        });
+        if (conflicts.length > 0) {
+          const dept = store.get('SELECT name FROM departments WHERE id = ?', departmentId);
+          throw forbidden(
+            `На это время уже есть события, которые могут повлиять на департамент «${
+              dept?.name ?? ''
+            }». Сохранить событие с пересечением может только администратор.`
+          );
+        }
+      }
       const now = new Date().toISOString();
       store.transaction(() => {
         store.run(
