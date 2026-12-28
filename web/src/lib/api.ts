@@ -49,6 +49,11 @@ export const api = {
 
   events: (from: string, to: string) =>
     request<{ events: EventItem[] }>('GET', `/events?from=${from}&to=${to}`),
+  searchEvents: (query: string) =>
+    request<{ events: EventItem[]; total: number }>(
+      'GET',
+      `/events/search?q=${encodeURIComponent(query)}`
+    ),
   eventConflicts: (input: {
     departmentId: number;
     startDate: string;

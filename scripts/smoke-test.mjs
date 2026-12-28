@@ -365,6 +365,45 @@ try {
     assert.ok(res.conflicts.some((e) => e.id === foreignEventId));
   });
 
+  await test('поиск находит событие по названию без учёта регистра', async () => {
+    const res = await call(
+      tester,
+      'GET',
+      `/events/search?q=${encodeURIComponent('ТЕСТОВЫЙ РЕЛИЗ')}`
+    );
+    assert.ok(res.events.some((e) => e.id === ownEventId));
+  });
+
+  await test('поиск находит событие по ссылке и комментарию', async () => {
+    const byUrl = await call(
+      tester,
+      'GET',
+      `/events/search?q=${encodeURIComponent('focalboard.local/card/1')}`
+    );
+    assert.ok(byUrl.events.some((e) => e.id === ownEventId));
+    const byNotes = await call(
+      tester,
+      'GET',
+      `/events/search?q=${encodeURIComponent('ПРОВЕРКА')}`
+    );
+    assert.ok(byNotes.events.some((e) => e.id === ownEventId));
+  });
+
+  await test('поиск возвращает пустой результат при отсутствии совпадений', async () => {
+    const none = await call(
+      tester,
+      'GET',
+      `/events/search?q=${encodeURIComponent('нет-такого-события')}`
+    );
+    assert.equal(none.events.length, 0);
+    const empty = await call(tester, 'GET', '/events/search?q=');
+    assert.equal(empty.events.length, 0);
+  });
+
+  await test('поиск доступен только авторизованным', async () => {
+    await call(session(), 'GET', '/events/search?q=test', undefined, 401);
+  });
+
   await test('событие видно в диапазоне календаря', async () => {
     const res = await call(admin, 'GET', `/events?from=${monday}&to=${monday}`);
     assert.ok(res.events.some((e) => e.id === ownEventId));

@@ -3,6 +3,7 @@ import { Icon, withAlpha } from './Icons';
 import { DeptBadge, DeptChip, useToast } from './ui';
 import { EventModal } from './EventModal';
 import { ConflictDialog } from './ConflictDialog';
+import { EventSearch } from './EventSearch';
 import { api, ApiError } from '../lib/api';
 import {
   addDays,
@@ -73,6 +74,9 @@ export function CalendarView({ user, departments, holidays, onUnauthorized }: Ca
   const [dragId, setDragId] = useState<number | null>(null);
   const [drop, setDrop] = useState<DropState>(null);
   const [pendingMove, setPendingMove] = useState<PendingMove | null>(null);
+  const [highlightId, setHighlightId] = useState<number | null>(null);
+  const [highlightTick, setHighlightTick] = useState(0);
+  const scrolledHighlightRef = useRef('');
   const [, setTick] = useState(0);
 
   useEffect(() => {
@@ -192,6 +196,33 @@ export function CalendarView({ user, departments, holidays, onUnauthorized }: Ca
   const handleDeleted = (id: number) => {
     setEvents((prev) => prev.filter((e) => e.id !== id));
   };
+
+  const handleSearchSelect = (event: EventItem) => {
+    const { date } = parseStart(event.startAt);
+    const targetMonday = mondayOf(date);
+    const baseMonday = mondayOf(todayLocal());
+    const diffDays = Math.round(
+      (Date.parse(`${targetMonday}T00:00:00Z`) - Date.parse(`${baseMonday}T00:00:00Z`)) /
+        86_400_000
+    );
+    setWeekOffset(Math.round(diffDays / 7));
+    setMode('all');
+    setSelectedDeptIds([]);
+    setHighlightId(event.id);
+    setHighlightTick((t) => t + 1);
+  };
+
+  // Прокручиваем к выбранному из поиска событию, когда оно появилось в календаре.
+  useEffect(() => {
+    if (highlightId === null) return;
+    const key = `${highlightId}:${highlightTick}`;
+    if (scrolledHighlightRef.current === key) return;
+    const el = document.querySelector(`.event[data-event-id="${highlightId}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+      scrolledHighlightRef.current = key;
+    }
+  }, [highlightId, highlightTick, events, loading]);
 
   const performMove = async (ev: EventItem, date: string, time: string) => {
     const snapshot = events;
@@ -364,6 +395,10 @@ export function CalendarView({ user, departments, holidays, onUnauthorized }: Ca
         </div>
       </section>
 
+      <section className="card search-card">
+        <EventSearch onSelect={handleSearchSelect} />
+      </section>
+
       <section className="card filters">
         <span className="filters-label">Департаменты</span>
         <div className="chips">
@@ -410,7 +445,8 @@ export function CalendarView({ user, departments, holidays, onUnauthorized }: Ca
           <WeekSection
             key={weekStart}
             weekStart={weekStart}
-            isCurrent={idx === 1}
+            isCurrent={weekStart === baseMonday}
+            isAnchor={idx === 1}
             isSide={idx !== 1}
             today={today}
             nowMinutes={nowMinutes}
@@ -422,6 +458,7 @@ export function CalendarView({ user, departments, holidays, onUnauthorized }: Ca
             holidayByDate={holidayByDate}
             totalEvents={totalWeekEvents(weekStart)}
             dragId={dragId}
+            highlightId={highlightId}
             drop={drop}
             onDragStart={(ev, e) => {
               if (!ev.canEdit) return;
@@ -495,6 +532,7 @@ export function CalendarView({ user, departments, holidays, onUnauthorized }: Ca
 interface WeekProps {
   weekStart: string;
   isCurrent: boolean;
+  isAnchor: boolean;
   isSide: boolean;
   today: string;
   nowMinutes: number;
@@ -506,6 +544,7 @@ interface WeekProps {
   holidayByDate: Map<string, Holiday>;
   totalEvents: number;
   dragId: number | null;
+  highlightId: number | null;
   drop: DropState;
   onDragStart: (ev: EventItem, e: React.DragEvent) => void;
   onDragEnd: () => void;
@@ -519,6 +558,7 @@ interface WeekProps {
 function WeekSection({
   weekStart,
   isCurrent,
+  isAnchor,
   isSide,
   today,
   nowMinutes,
@@ -530,6 +570,7 @@ function WeekSection({
   holidayByDate,
   totalEvents,
   dragId,
+  highlightId,
   drop,
   onDragStart,
   onDragEnd,
@@ -546,7 +587,7 @@ function WeekSection({
 
   return (
     <section
-      className={`card week ${isCurrent ? 'week-current' : ''} ${isSide ? 'week-side' : ''}`}
+      className={`card week ${isAnchor ? 'week-current' : ''} ${isSide ? 'week-side' : ''}`}
       data-week={weekStart}
     >
       <div className="week-head">
@@ -622,6 +663,7 @@ function WeekSection({
                     dayEvents={dayEvents}
                     dropMinutes={drop?.date === date ? drop.minutes : null}
                     dragId={dragId}
+                    highlightId={highlightId}
                     onDragStart={onDragStart}
                     onDragEnd={onDragEnd}
                     onDragOver={onDragOver}
@@ -653,6 +695,7 @@ interface DayProps {
   dayEvents: EventItem[];
   dropMinutes: number | null;
   dragId: number | null;
+  highlightId: number | null;
   onDragStart: (ev: EventItem, e: React.DragEvent) => void;
   onDragEnd: () => void;
   onDragOver: (date: string, minutes: number) => void;
@@ -673,6 +716,7 @@ function DayColumn({
   dayEvents,
   dropMinutes,
   dragId,
+  highlightId,
   onDragStart,
   onDragEnd,
   onDragOver,
@@ -744,7 +788,9 @@ function DayColumn({
             key={ev.id}
             className={`event ${compact ? 'event-compact' : ''} ${
               dragId === ev.id ? 'is-dragging' : ''
-            } ${ev.canEdit ? 'is-editable' : 'is-readonly'}`}
+            } ${ev.canEdit ? 'is-editable' : 'is-readonly'} ${
+              highlightId === ev.id ? 'is-highlighted' : ''
+            }`}
             style={{
               top,
               height,

@@ -80,6 +80,39 @@ export function eventRoutes(store) {
     })
   );
 
+  // GET /api/events/search?q=... — сквозной поиск по названию, ссылке и примечанию
+  const MAX_SEARCH_RESULTS = 25;
+  const normalizeForSearch = (value) =>
+    String(value).toLocaleLowerCase('ru').replace(/ё/g, 'е');
+
+  router.get(
+    '/events/search',
+    asyncHandler(async (req, res) => {
+      const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+      if (!query) {
+        res.json({ events: [], total: 0 });
+        return;
+      }
+      if (query.length > 200) throw badRequest('Слишком длинный поисковый запрос');
+      const needle = normalizeForSearch(query);
+      const rows = store.all('SELECT * FROM events ORDER BY start_at DESC, id DESC');
+      // LIKE в SQLite не умеет регистронезависимый поиск по кириллице,
+      // поэтому фильтруем в JS (объём календаря это позволяет).
+      const matched = rows.filter((row) =>
+        [row.title, row.project_url, row.notes].some(
+          (value) =>
+            typeof value === 'string' && normalizeForSearch(value).includes(needle)
+        )
+      );
+      res.json({
+        events: matched
+          .slice(0, MAX_SEARCH_RESULTS)
+          .map((row) => eventDto(store, row, req.user)),
+        total: matched.length,
+      });
+    })
+  );
+
   // POST /api/events/conflicts — события, которые могут повлиять на департамент
   // в интервале [startDate startTime; +durationMinutes].
   router.post(
